@@ -1,56 +1,71 @@
-# Welcome to your Expo app 👋
+# Hey Cow
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A small [Expo](https://expo.dev) / React Native app for tracking cattle by ear tag: a color and a number, like **Y17** for Yellow 17 or **R9** for Red 9. Each cow gets a page of its own where you can attach photos and keep timestamped notes over time.
 
-## Get started
+## Features
 
-1. Install dependencies
+- **Herd list** — every cow at a glance, with its tag badge, photo/note counts, and date added.
+- **Add a cow** — pick an ear-tag color from a swatch grid and enter a number; duplicate tags are rejected.
+- **Photos** — attach pictures from the camera or photo library; stored locally so they survive app restarts.
+- **Notes** — free-text notes on a cow, each stamped with the date and time it was added.
 
-   ```bash
-   npm install
-   ```
+Data is stored on-device only (no backend, no accounts) — this is a demo app, not a production herd-management tool.
 
-2. Start the app
+## Tech stack
 
-   ```bash
-   npx expo start
-   ```
+- [Expo SDK 54](https://docs.expo.dev/versions/v54.0.0/) / React Native 0.81
+- [Expo Router](https://docs.expo.dev/router/introduction/) for file-based navigation (`src/app`)
+- [`expo-image-picker`](https://docs.expo.dev/versions/v54.0.0/sdk/imagepicker/) for camera/library access
+- [`expo-file-system`](https://docs.expo.dev/versions/v54.0.0/sdk/filesystem/) to persist photos in the app's documents directory
+- `@react-native-async-storage/async-storage` to persist cow/note data
+- TypeScript throughout
 
-In the output, you'll find options to open the app in a
+> **Note:** the Expo SDK version is intentionally pinned to **54**, not the latest, to stay compatible with the currently published iOS build. Don't run `expo install --fix` against a newer SDK without a reason to move the published app forward too.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Setup
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Requires [Node.js](https://nodejs.org/) and npm.
 
 ```bash
-npm run reset-project
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Running the app
 
-### Other setup steps
+```bash
+npx expo start
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+This prints a QR code and a menu of options. From there you can open the app in:
 
-## Learn more
+- **[Expo Go](https://expo.dev/go)** — scan the QR code with your phone (Expo Go must support SDK 54; the public Expo Go app tracks the latest SDK, so this may require a [development build](https://docs.expo.dev/develop/development-builds/introduction/) instead)
+- **iOS Simulator** — `npm run ios` (macOS only)
+- **Android emulator** — `npm run android`
+- **Web browser** — `npm run web`
 
-To learn more about developing your project with Expo, look at the following resources:
+If your phone isn't on the same network as your computer, add `--tunnel`:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npx expo start --tunnel
+```
 
-## Join the community
+## Project structure
 
-Join our community of developers creating universal apps.
+```
+src/
+  app/              Screens (file-based routing via Expo Router)
+    index.tsx        Herd list
+    new-cow.tsx       Add-cow form
+    cow/[id].tsx      Cow detail: photos + notes
+  components/       Reusable UI (tag badges, list rows, themed text/view)
+  constants/        Tag color palette, theme tokens
+  lib/              Cattle data store, photo persistence, formatting helpers
+  types/            Shared TypeScript types
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Linting & type-checking
+
+```bash
+npm run lint
+npx tsc --noEmit
+```
