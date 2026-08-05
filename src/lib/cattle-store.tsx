@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 
 import { generateId } from '@/lib/id';
 import { deletePhotoFile } from '@/lib/photo-storage';
-import type { Cow, TagColor } from '@/types/cattle';
+import type { Cow, GeoPoint, TagColor } from '@/types/cattle';
 
 const STORAGE_KEY = 'hey-cow/cattle';
 
@@ -14,7 +14,10 @@ interface CattleContextValue {
   removeCow: (cowId: string) => void;
   addPhoto: (cowId: string, uri: string) => void;
   removePhoto: (cowId: string, photoId: string) => void;
+  setProfilePhoto: (cowId: string, photoId: string | null) => void;
   addNote: (cowId: string, text: string) => void;
+  addCheckIn: (cowId: string, location: GeoPoint | null) => void;
+  updateNoteTimestamp: (cowId: string, noteId: string, createdAt: number) => void;
   removeNote: (cowId: string, noteId: string) => void;
 }
 
@@ -49,6 +52,7 @@ export function CattleProvider({ children }: { children: ReactNode }) {
           tagNumber,
           createdAt: Date.now(),
           photos: [],
+          profilePhotoId: null,
           notes: [],
         };
         setCattle((prev) => [cow, ...prev]);
@@ -63,11 +67,15 @@ export function CattleProvider({ children }: { children: ReactNode }) {
       },
       addPhoto(cowId, uri) {
         setCattle((prev) =>
-          prev.map((c) =>
-            c.id === cowId
-              ? { ...c, photos: [{ id: generateId(), uri, createdAt: Date.now() }, ...c.photos] }
-              : c,
-          ),
+          prev.map((c) => {
+            if (c.id !== cowId) return c;
+            const photo = { id: generateId(), uri, createdAt: Date.now() };
+            return {
+              ...c,
+              photos: [photo, ...c.photos],
+              profilePhotoId: c.profilePhotoId ?? photo.id,
+            };
+          }),
         );
       },
       removePhoto(cowId, photoId) {
@@ -76,15 +84,46 @@ export function CattleProvider({ children }: { children: ReactNode }) {
             if (c.id !== cowId) return c;
             const photo = c.photos.find((p) => p.id === photoId);
             if (photo) deletePhotoFile(photo.uri);
-            return { ...c, photos: c.photos.filter((p) => p.id !== photoId) };
+            return {
+              ...c,
+              photos: c.photos.filter((p) => p.id !== photoId),
+              profilePhotoId: c.profilePhotoId === photoId ? null : c.profilePhotoId,
+            };
           }),
         );
+      },
+      setProfilePhoto(cowId, photoId) {
+        setCattle((prev) => prev.map((c) => (c.id === cowId ? { ...c, profilePhotoId: photoId } : c)));
       },
       addNote(cowId, text) {
         setCattle((prev) =>
           prev.map((c) =>
             c.id === cowId
               ? { ...c, notes: [{ id: generateId(), text, createdAt: Date.now() }, ...c.notes] }
+              : c,
+          ),
+        );
+      },
+      addCheckIn(cowId, location) {
+        setCattle((prev) =>
+          prev.map((c) =>
+            c.id === cowId
+              ? {
+                  ...c,
+                  notes: [
+                    { id: generateId(), text: 'Checked in', createdAt: Date.now(), isCheckIn: true, location },
+                    ...c.notes,
+                  ],
+                }
+              : c,
+          ),
+        );
+      },
+      updateNoteTimestamp(cowId, noteId, createdAt) {
+        setCattle((prev) =>
+          prev.map((c) =>
+            c.id === cowId
+              ? { ...c, notes: c.notes.map((n) => (n.id === noteId ? { ...n, createdAt } : n)) }
               : c,
           ),
         );

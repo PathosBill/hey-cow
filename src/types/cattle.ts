@@ -15,10 +15,17 @@ export interface Photo {
   createdAt: number;
 }
 
+export interface GeoPoint {
+  latitude: number;
+  longitude: number;
+}
+
 export interface Note {
   id: string;
   text: string;
   createdAt: number;
+  isCheckIn?: boolean;
+  location?: GeoPoint | null;
 }
 
 export interface Cow {
@@ -27,5 +34,6 @@ export interface Cow {
   tagNumber: string;
   createdAt: number;
   photos: Photo[];
+  profilePhotoId: string | null;
   notes: Note[];
 }
