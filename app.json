@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "hey_cow_scaffold",
-    "slug": "hey_cow_scaffold",
+    "name": "Hey Cow",
+    "slug": "hey-cow",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "heycowscaffold",
+    "scheme": "heycow",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
@@ -31,6 +31,13 @@
           "backgroundColor": "#208AEF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Hey Cow uses your photo library so you can attach pictures to a cow's record.",
+          "cameraPermission": "Hey Cow uses your camera so you can photograph cattle directly from the app."
         }
       ]
     ],

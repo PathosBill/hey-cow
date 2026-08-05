@@ -1,98 +1,113 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
+import { CowListItem } from '@/components/cow-list-item';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { useCattle } from '@/lib/cattle-store';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+export default function HerdScreen() {
+  const router = useRouter();
+  const theme = useTheme();
+  const { cattle, isLoaded } = useCattle();
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
-
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+    <ThemedView style={styles.screen}>
+      <SafeAreaView style={styles.safeArea} edges={['bottom', 'left', 'right']}>
+        {!isLoaded ? (
+          <ThemedView style={styles.centered}>
+            <ActivityIndicator />
+          </ThemedView>
+        ) : (
+          <FlatList
+            data={cattle}
+            keyExtractor={(cow) => cow.id}
+            contentContainerStyle={styles.listContent}
+            renderItem={({ item }) => <CowListItem cow={item} />}
+            ListHeaderComponent={
+              cattle.length > 0 ? (
+                <ThemedText type="small" themeColor="textSecondary" style={styles.count}>
+                  {cattle.length} head
+                </ThemedText>
+              ) : null
+            }
+            ListEmptyComponent={
+              <ThemedView style={styles.centered}>
+                <ThemedText type="subtitle" style={styles.emptyTitle}>
+                  No cattle yet
+                </ThemedText>
+                <ThemedText themeColor="textSecondary" style={styles.emptyBody}>
+                  Tap + to add your first cow, e.g. Y17 for Yellow 17.
+                </ThemedText>
+              </ThemedView>
+            }
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        )}
 
-        {Platform.OS === 'web' && <WebBadge />}
+        <Pressable
+          onPress={() => router.push('/new-cow')}
+          style={({ pressed }) => [
+            styles.fab,
+            { backgroundColor: theme.text, opacity: pressed ? 0.85 : 1 },
+          ]}>
+          <ThemedText style={[styles.fabLabel, { color: theme.background }]}>+</ThemedText>
+        </Pressable>
       </SafeAreaView>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
+    alignSelf: 'center',
+    width: '100%',
     maxWidth: MaxContentWidth,
   },
-  heroSection: {
+  listContent: {
+    flexGrow: 1,
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  count: {
+    marginBottom: Spacing.one,
+    marginLeft: Spacing.one,
+  },
+  centered: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.five,
+    paddingTop: Spacing.six,
   },
-  title: {
+  emptyTitle: {
     textAlign: 'center',
   },
-  code: {
-    textTransform: 'uppercase',
+  emptyBody: {
+    textAlign: 'center',
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  fab: {
+    position: 'absolute',
+    right: Spacing.four,
+    bottom: Spacing.four,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0px 4px 8px rgba(0, 0, 0, 0.25)',
+    elevation: 4,
+  },
+  fabLabel: {
+    fontSize: 28,
+    lineHeight: 30,
+    fontWeight: '600',
   },
 });
