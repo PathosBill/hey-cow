@@ -11,16 +11,25 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useCattle } from '@/lib/cattle-store';
 import { SORT_OPTIONS, sortCattle, type SortOption } from '@/lib/sort-cattle';
+import { useSyncStatus } from '@/lib/sync/engine';
+
+const SYNC_STATUS_LABEL: Record<string, string> = {
+  syncing: 'Syncing…',
+  offline: 'Offline',
+  error: 'Sync issue',
+};
 
 export default function HerdScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { cattle, isLoaded } = useCattle();
+  const syncStatus = useSyncStatus();
   const [sort, setSort] = useState<SortOption>('name-asc');
   const [sortMenuVisible, setSortMenuVisible] = useState(false);
 
   const sortedCattle = useMemo(() => sortCattle(cattle, sort), [cattle, sort]);
   const sortLabel = SORT_OPTIONS.find((option) => option.value === sort)?.label ?? '';
+  const syncLabel = SYNC_STATUS_LABEL[syncStatus.state];
 
   return (
     <ThemedView style={styles.screen}>
@@ -39,7 +48,7 @@ export default function HerdScreen() {
               cattle.length > 0 ? (
                 <View style={styles.headerRow}>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {cattle.length} head
+                    {cattle.length} head{syncLabel ? ` · ${syncLabel}` : ''}
                   </ThemedText>
                   <Pressable onPress={() => setSortMenuVisible(true)} style={styles.sortButton}>
                     <ThemedText type="small" themeColor="textSecondary">

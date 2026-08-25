@@ -4,33 +4,39 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { Colors } from '@/constants/theme';
-import { CattleProvider } from '@/lib/cattle-store';
+import { AuthProvider, useAuth } from '@/lib/auth-store';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  const theme = colorScheme === 'dark' ? Colors.dark : Colors.light;
+function RootNavigator() {
+  const { session, isLoaded } = useAuth();
 
   useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
+    if (isLoaded) SplashScreen.hideAsync();
+  }, [isLoaded]);
+
+  if (!isLoaded) return null;
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!!session}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!session}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  const colorScheme = useColorScheme();
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <CattleProvider>
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: theme.background },
-            headerTintColor: theme.text,
-            contentStyle: { backgroundColor: theme.background },
-          }}>
-          <Stack.Screen name="index" options={{ title: 'Herd' }} />
-          <Stack.Screen name="cow/[id]" options={{ title: 'Cow' }} />
-          <Stack.Screen name="new-cow" options={{ title: 'Add Cow', presentation: 'modal' }} />
-        </Stack>
-      </CattleProvider>
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
     </ThemeProvider>
   );
 }

@@ -13,6 +13,10 @@ export interface Photo {
   id: string;
   uri: string;
   createdAt: number;
+  /** Path in the `cow-photos` Storage bucket once uploaded; null until the sync engine uploads it. */
+  storagePath: string | null;
+  updatedAt: number;
+  deletedAt: number | null;
 }
 
 export interface GeoPoint {
@@ -26,6 +30,8 @@ export interface Note {
   createdAt: number;
   isCheckIn?: boolean;
   location?: GeoPoint | null;
+  updatedAt: number;
+  deletedAt: number | null;
 }
 
 export interface Cow {
@@ -36,4 +42,6 @@ export interface Cow {
   photos: Photo[];
   profilePhotoId: string | null;
   notes: Note[];
+  updatedAt: number;
+  deletedAt: number | null;
 }
