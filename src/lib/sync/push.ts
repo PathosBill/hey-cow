@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 import * as outbox from '@/lib/sync/outbox';
 import type { OutboxMutation } from '@/lib/sync/types';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase';
 
 const PHOTO_BUCKET = 'cow-photos';
 
@@ -47,12 +47,12 @@ async function readLocalFileBytes(uri: string): Promise<Uint8Array | Blob> {
 async function applyMutation(mutation: OutboxMutation, userId: string): Promise<void> {
   switch (mutation.kind) {
     case 'upsert': {
-      const { error } = await supabase.from(mutation.table).upsert(mutation.payload);
+      const { error } = await getSupabase().from(mutation.table).upsert(mutation.payload);
       if (error) throw error;
       return;
     }
     case 'delete': {
-      const { error } = await supabase
+      const { error } = await getSupabase()
         .from(mutation.table)
         .update({ deleted_at: new Date(mutation.deletedAt).toISOString() })
         .eq('id', mutation.entityId);
@@ -64,12 +64,12 @@ async function applyMutation(mutation: OutboxMutation, userId: string): Promise<
       const storagePath = `${userId}/${mutation.cowId}/${mutation.entityId}.${extension}`;
       const body = await readLocalFileBytes(mutation.localUri);
       const contentType = `image/${extension === 'jpg' ? 'jpeg' : extension}`;
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await getSupabase().storage
         .from(PHOTO_BUCKET)
         .upload(storagePath, body, { contentType, upsert: true });
       if (uploadError) throw uploadError;
 
-      const { error: rowError } = await supabase.from('photos').upsert({
+      const { error: rowError } = await getSupabase().from('photos').upsert({
         id: mutation.entityId,
         cow_id: mutation.cowId,
         user_id: userId,

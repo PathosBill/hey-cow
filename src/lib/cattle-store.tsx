@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { useAuth } from '@/lib/auth-store';
 import { generateId } from '@/lib/id';
+import { finishLegacyMigration, readLegacyHerd } from '@/lib/legacy-migration';
 import { deletePhotoFile } from '@/lib/photo-storage';
 import * as outbox from '@/lib/sync/outbox';
 import { requestSync, SyncEngineProvider } from '@/lib/sync/engine';
@@ -57,27 +58,64 @@ function notePayload(cowId: string, note: Note, userId: string) {
   };
 }
 
+async function loadHerd(userId: string): Promise<Cow[]> {
+  const raw = await AsyncStorage.getItem(storageKey(userId));
+  let cattle: Cow[] = [];
+  try {
+    cattle = raw ? (JSON.parse(raw) as Cow[]) : [];
+  } catch {
+    // Corrupt blob: fall through with an empty herd rather than crash.
+  }
+
+  // Pre-accounts builds kept the herd under one unscoped key. Hand it to the first account that signs in here,
+  // and queue every row for upload so it reaches the server like any other local change.
+  try {
+    const legacy = await readLegacyHerd(userId, { cow: cowPayload, note: notePayload });
+    if (legacy) {
+      const existingIds = new Set(cattle.map((c) => c.id));
+      const merged = [...cattle, ...legacy.cattle.filter((c) => !existingIds.has(c.id))];
+      // Save herd + outbox before retiring the legacy key, so an interrupted migration just reruns next launch.
+      await AsyncStorage.setItem(storageKey(userId), JSON.stringify(merged));
+      await outbox.enqueueMany(userId, legacy.mutations);
+      await finishLegacyMigration();
+      cattle = merged;
+    }
+  } catch {
+    // Leave the legacy key in place and retry on next launch; don't let it take down the account's own herd.
+  }
+  return cattle;
+}
+
 export function CattleProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
 
   const [cattle, setCattle] = useState<Cow[]>([]);
-  const [isLoaded, setIsLoaded] = useState(false);
+  // Which user's herd `cattle` currently holds. Tracked as an id rather than a boolean so that on the render where
+  // userId changes we don't persist the previous herd under the new user's key, or start a sync against it.
+  const [loadedUserId, setLoadedUserId] = useState<string | null | undefined>(undefined);
+  const isLoaded = loadedUserId === userId;
   const cattleRef = useRef<Cow[]>(cattle);
   cattleRef.current = cattle;
   const getCattle = useCallback(() => cattleRef.current, []);
 
   useEffect(() => {
+    let cancelled = false;
     if (!userId) {
       setCattle([]);
-      setIsLoaded(true);
+      setLoadedUserId(null);
       return;
     }
-    setIsLoaded(false);
-    AsyncStorage.getItem(storageKey(userId))
-      .then((raw) => setCattle(raw ? (JSON.parse(raw) as Cow[]) : []))
-      .catch(() => setCattle([]))
-      .finally(() => setIsLoaded(true));
+    loadHerd(userId)
+      .catch(() => [] as Cow[])
+      .then((loaded) => {
+        if (cancelled) return;
+        setCattle(loaded);
+        setLoadedUserId(userId);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   useEffect(() => {
@@ -227,7 +265,7 @@ export function CattleProvider({ children }: { children: ReactNode }) {
 
   return (
     <CattleContext.Provider value={value}>
-      <SyncEngineProvider userId={userId} getCattle={getCattle} applyRemoteSnapshot={setCattle}>
+      <SyncEngineProvider userId={isLoaded ? userId : null} getCattle={getCattle} applyRemoteSnapshot={setCattle}>
         {children}
       </SyncEngineProvider>
     </CattleContext.Provider>

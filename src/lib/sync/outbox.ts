@@ -27,13 +27,20 @@ export async function saveOutbox(userId: string, mutations: OutboxMutation[]): P
 }
 
 export async function enqueue(userId: string, mutation: OutboxMutation): Promise<void> {
+  await enqueueMany(userId, [mutation]);
+}
+
+/** Batch form of `enqueue` (one read + one write), preserving the given order and the same coalescing rules. */
+export async function enqueueMany(userId: string, incoming: OutboxMutation[]): Promise<void> {
   const mutations = await loadOutbox(userId);
-  const key = keyOf(mutation);
-  const index = mutations.findIndex((existing) => keyOf(existing) === key);
-  if (index >= 0) {
-    mutations[index] = mutation;
-  } else {
-    mutations.push(mutation);
+  for (const mutation of incoming) {
+    const key = keyOf(mutation);
+    const index = mutations.findIndex((existing) => keyOf(existing) === key);
+    if (index >= 0) {
+      mutations[index] = mutation;
+    } else {
+      mutations.push(mutation);
+    }
   }
   await saveOutbox(userId, mutations);
 }
