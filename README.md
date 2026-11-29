@@ -30,6 +30,17 @@ Requires [Node.js](https://nodejs.org/) and npm.
 npm install
 ```
 
+### Supabase (sync and accounts)
+
+Sign-in and sync run on [Supabase](https://supabase.com). The database tables, row-level security rules and the private `cow-photos` Storage bucket are defined in `supabase/migrations/`:
+
+- `20261129000000_sync_schema.sql`: `cows`, `photos` and `notes` tables. Each row belongs to one user, and RLS lets a signed-in user read and change only their own rows. `updated_at` is stamped by the server so other devices never miss a change.
+- `20261129000100_cow_photos_bucket.sql`: the private `cow-photos` bucket. Each user can only read or write files under their own `<user_id>/` folder.
+
+Apply them with the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) (`supabase link --project-ref <ref>` then `supabase db push`), or paste each file, in order, into the dashboard's SQL editor.
+
+Then copy `.env.example` to `.env` and fill in the project URL and anon key (Project Settings → API). Without them the app opens to a "Sync isn't set up" notice instead of crashing.
+
 ## Running the app
 
 ```bash

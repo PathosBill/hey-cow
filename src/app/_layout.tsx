@@ -4,7 +4,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { SetupNeeded } from '@/components/setup-needed';
 import { AuthProvider, useAuth } from '@/lib/auth-store';
+import { isSupabaseConfigured } from '@/lib/supabase';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -16,6 +18,7 @@ function RootNavigator() {
   }, [isLoaded]);
 
   if (!isLoaded) return null;
+  if (!isSupabaseConfigured) return <SetupNeeded />;
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
