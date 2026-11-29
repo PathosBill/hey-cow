@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import * as outbox from '@/lib/sync/outbox';
 import type { CowRow, NoteRow, PhotoRow } from '@/lib/sync/types';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase';
 import type { Cow, Note, Photo, TagColor } from '@/types/cattle';
 
 const PHOTO_BUCKET = 'cow-photos';
@@ -37,9 +37,9 @@ export async function pullChanges(userId: string, currentCattle: Cow[]): Promise
   const pending = await outbox.pendingKeys(userId);
 
   const [cowsRes, photosRes, notesRes] = await Promise.all([
-    supabase.from('cows').select('*').gt('updated_at', sinceIso).returns<CowRow[]>(),
-    supabase.from('photos').select('*').gt('updated_at', sinceIso).returns<PhotoRow[]>(),
-    supabase.from('notes').select('*').gt('updated_at', sinceIso).returns<NoteRow[]>(),
+    getSupabase().from('cows').select('*').gt('updated_at', sinceIso).returns<CowRow[]>(),
+    getSupabase().from('photos').select('*').gt('updated_at', sinceIso).returns<PhotoRow[]>(),
+    getSupabase().from('notes').select('*').gt('updated_at', sinceIso).returns<NoteRow[]>(),
   ]);
   if (cowsRes.error) throw cowsRes.error;
   if (photosRes.error) throw photosRes.error;
@@ -105,7 +105,7 @@ export async function pullChanges(userId: string, currentCattle: Cow[]): Promise
   // Resolve a rendering URI for photos newly seen on this device — reuses expo-image's own disk cache from then on.
   await Promise.all(
     newPhotos.map(async ({ cowId, photo }) => {
-      const { data } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrl(photo.storagePath!, SIGNED_URL_TTL_SECONDS);
+      const { data } = await getSupabase().storage.from(PHOTO_BUCKET).createSignedUrl(photo.storagePath!, SIGNED_URL_TTL_SECONDS);
       if (!data?.signedUrl) return;
       const cow = working.get(cowId);
       if (!cow) return;
