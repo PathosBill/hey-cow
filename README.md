@@ -8,8 +8,10 @@ A small [Expo](https://expo.dev) / React Native app for tracking cattle by ear t
 - **Add a cow** — pick an ear-tag color from a swatch grid and enter a number; duplicate tags are rejected.
 - **Photos** — attach pictures from the camera or photo library; stored locally so they survive app restarts.
 - **Notes** — free-text notes on a cow, each stamped with the date and time it was added.
+- **Check-ins** — record a location-stamped check-in on a cow.
+- **Accounts & sync** — sign up / sign in with email and password; your herd syncs to the cloud so it follows you across devices. Sign out from the **Sign out** button at the top right of the Herd screen.
 
-Data is stored on-device only (no backend, no accounts) — this is a demo app, not a production herd-management tool.
+Data lives in [Supabase](https://supabase.com) (Postgres + Storage), with an offline-first local copy on each device: changes save locally first and sync in the background when you're online.
 
 ## Tech stack
 
@@ -17,7 +19,9 @@ Data is stored on-device only (no backend, no accounts) — this is a demo app, 
 - [Expo Router](https://docs.expo.dev/router/introduction/) for file-based navigation (`src/app`)
 - [`expo-image-picker`](https://docs.expo.dev/versions/v54.0.0/sdk/imagepicker/) for camera/library access
 - [`expo-file-system`](https://docs.expo.dev/versions/v54.0.0/sdk/filesystem/) to persist photos in the app's documents directory
-- `@react-native-async-storage/async-storage` to persist cow/note data
+- [Supabase](https://supabase.com) (`@supabase/supabase-js`) for email/password auth, the Postgres database, and photo storage
+- `@react-native-async-storage/async-storage` for the offline local copy, the pending-changes outbox, and the auth session
+- `@react-native-community/netinfo` to sync when the device comes back online
 - TypeScript throughout
 
 > **Note:** the Expo SDK version is intentionally pinned to **54**, not the latest, to stay compatible with the currently published iOS build. Don't run `expo install --fix` against a newer SDK without a reason to move the published app forward too.
@@ -30,16 +34,15 @@ Requires [Node.js](https://nodejs.org/) and npm.
 npm install
 ```
 
-### Supabase (sync and accounts)
+The app needs a Supabase project and throws at startup without one. Copy `.env.example` to `.env` and fill in your project's URL and anon key (Supabase dashboard → Project Settings → API):
 
-Sign-in and sync run on [Supabase](https://supabase.com). The database tables, row-level security rules and the private `cow-photos` Storage bucket are defined in `supabase/migrations/`:
+```bash
+cp .env.example .env
+# EXPO_PUBLIC_SUPABASE_URL=...
+# EXPO_PUBLIC_SUPABASE_ANON_KEY=...
+```
 
-- `20261129000000_sync_schema.sql`: `cows`, `photos` and `notes` tables. Each row belongs to one user, and RLS lets a signed-in user read and change only their own rows. `updated_at` is stamped by the server so other devices never miss a change.
-- `20261129000100_cow_photos_bucket.sql`: the private `cow-photos` bucket. Each user can only read or write files under their own `<user_id>/` folder.
-
-Apply them with the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) (`supabase link --project-ref <ref>` then `supabase db push`), or paste each file, in order, into the dashboard's SQL editor.
-
-Then copy `.env.example` to `.env` and fill in the project URL and anon key (Project Settings → API). Without them the app opens to a "Sync isn't set up" notice instead of crashing.
+Restart with `npx expo start -c` after changing `.env`. The Supabase project needs `cows`, `notes` and `photos` tables and a private `cow-photos` Storage bucket; the schema isn't checked into this repo yet.
 
 ## Running the app
 
@@ -65,12 +68,16 @@ npx expo start --tunnel
 ```
 src/
   app/              Screens (file-based routing via Expo Router)
-    index.tsx        Herd list
-    new-cow.tsx       Add-cow form
-    cow/[id].tsx      Cow detail: photos + notes
+    _layout.tsx       Root layout: auth gate between (auth) and (app)
+    (auth)/           Sign-in and sign-up screens
+    (app)/            Signed-in screens
+      index.tsx         Herd list (with Sign out)
+      new-cow.tsx       Add-cow form
+      cow/[id].tsx      Cow detail: photos, notes, check-ins
   components/       Reusable UI (tag badges, list rows, themed text/view)
   constants/        Tag color palette, theme tokens
-  lib/              Cattle data store, photo persistence, formatting helpers
+  lib/              Auth + cattle stores, Supabase client, photo persistence, helpers
+    sync/             Offline-first sync engine (outbox, push, pull)
   types/            Shared TypeScript types
 ```
 
