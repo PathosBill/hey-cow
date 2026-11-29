@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CowListItem } from '@/components/cow-list-item';
@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/lib/auth-store';
 import { useCattle } from '@/lib/cattle-store';
 import { SORT_OPTIONS, sortCattle, type SortOption } from '@/lib/sort-cattle';
 import { useSyncStatus } from '@/lib/sync/engine';
@@ -24,6 +25,7 @@ export default function HerdScreen() {
   const theme = useTheme();
   const { cattle, isLoaded } = useCattle();
   const syncStatus = useSyncStatus();
+  const { user, signOut } = useAuth();
   const [sort, setSort] = useState<SortOption>('name-asc');
   const [sortMenuVisible, setSortMenuVisible] = useState(false);
 
@@ -31,8 +33,34 @@ export default function HerdScreen() {
   const sortLabel = SORT_OPTIONS.find((option) => option.value === sort)?.label ?? '';
   const syncLabel = SYNC_STATUS_LABEL[syncStatus.state];
 
+  // Unsynced changes stay in this user's outbox (keyed by user id) and push on their next sign-in.
+  // No navigation needed: Stack.Protected in the root layout swaps to (auth) once `session` clears.
+  function handleSignOut() {
+    const message = user?.email ? `You're signed in as ${user.email}.` : undefined;
+    if (Platform.OS === 'web') {
+      // react-native-web's Alert.alert is a no-op, so fall back to the browser's confirm dialog.
+      if (window.confirm(message ? `Sign out? ${message}` : 'Sign out?')) signOut();
+      return;
+    }
+    Alert.alert('Sign out?', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign Out', style: 'destructive', onPress: () => signOut() },
+    ]);
+  }
+
   return (
     <ThemedView style={styles.screen}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable onPress={handleSignOut} hitSlop={8} style={styles.headerButton}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Sign out
+              </ThemedText>
+            </Pressable>
+          ),
+        }}
+      />
       <SafeAreaView style={styles.safeArea} edges={['bottom', 'left', 'right']}>
         {!isLoaded ? (
           <ThemedView style={styles.centered}>
@@ -112,6 +140,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: Spacing.one,
     marginLeft: Spacing.one,
+  },
+  headerButton: {
+    paddingHorizontal: Spacing.two,
   },
   sortButton: {
     paddingVertical: Spacing.one,
